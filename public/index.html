@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏚️ Бункер</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Oswald:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
+
+  :root {
+    --bg:#0d0d0f; --bg2:#141418; --bg3:#1a1a20;
+    --border:#2a2a35; --border2:#383848;
+    --text:#d4d4e0; --text2:#8888a0;
+    --accent:#e8513a; --accent2:#f07d50;
+    --gold:#c9a84c; --green:#4caf7d; --blue:#4a90d9; --red:#e84040;
+    --purple:#9b6dff; --orange:#ff9900;
+    --mono:'Share Tech Mono',monospace; --head:'Oswald',sans-serif; --body:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--body);min-height:100vh;display:flex;flex-direction:column;}
+
+  /* HEADER */
+  header{background:var(--bg2);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;}
+  .logo{font-family:var(--head);font-size:20px;font-weight:700;color:var(--accent);letter-spacing:2px;text-transform:uppercase;}
+  .logo span{color:var(--text2);font-weight:400;font-size:12px;letter-spacing:0;margin-left:8px;font-family:var(--body);}
+  #header-timer{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--gold);min-width:40px;text-align:center;display:none;}
+  #header-timer.urgent{color:var(--red);animation:pulse .5s infinite;}
+  .phase-badge{margin-left:auto;padding:4px 12px;border-radius:3px;font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;border:1px solid var(--border2);color:var(--text2);}
+  .phase-badge.lobby{border-color:var(--blue);color:var(--blue);}
+  .phase-badge.discussion{border-color:var(--gold);color:var(--gold);}
+  .phase-badge.voting,.phase-badge.tiebreak{border-color:var(--red);color:var(--red);animation:pulse 1s infinite;}
+  .phase-badge.ended{border-color:var(--green);color:var(--green);}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* LAYOUT */
+  .main{flex:1;display:grid;grid-template-columns:1fr 300px;max-width:1200px;margin:0 auto;width:100%;}
+  .center{grid-column:1;padding:16px;overflow-y:auto;max-height:calc(100vh - 52px);}
+  .sidebar{grid-column:2;border-left:1px solid var(--border);display:flex;flex-direction:column;max-height:calc(100vh - 52px);}
+
+  /* ── MOBILE CHAT TOGGLE BUTTON (hidden on desktop) ── */
+  #chat-fab{display:none;}
+
+  /* PANELS */
+  .panel{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:18px;margin-bottom:12px;}
+  .panel-title{font-family:var(--head);font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--text2);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+
+  /* CATASTROPHE */
+  .cat-box{background:linear-gradient(135deg,#1e0d0a,#1a1015);border:1px solid #5a2020;border-radius:6px;padding:16px 20px;margin-bottom:12px;}
+  .cat-title{font-family:var(--head);font-size:21px;font-weight:700;color:var(--accent);margin-bottom:4px;}
+  .cat-desc{color:var(--text2);font-size:13px;line-height:1.6;}
+  .cat-stats{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;}
+  .cat-stat{background:#1a0d0a;border:1px solid #3a1a15;border-radius:4px;padding:6px 11px;font-size:11px;font-family:var(--mono);}
+  .cat-stat .val{font-size:19px;color:var(--gold);display:block;line-height:1.2;}
+
+  /* BUNKER CARDS */
+  .bunker-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+  .bunker-card{flex:1;min-width:130px;background:var(--bg2);border:1px solid var(--border);border-radius:5px;padding:10px;font-size:12px;}
+  .bunker-card.eq{border-color:#2a4a3a;}
+  .bunker-card.threat{border-color:#4a2a2a;}
+  .bunker-card-label{font-size:10px;font-family:var(--mono);letter-spacing:1px;text-transform:uppercase;color:var(--text2);margin-bottom:5px;}
+  .bunker-card-title{font-weight:600;font-size:13px;line-height:1.4;}
+  .bunker-card-desc{color:var(--text2);font-size:11px;margin-top:3px;line-height:1.5;}
+  .bunker-card.hidden-bc{border-style:dashed;opacity:.4;display:flex;align-items:center;justify-content:center;min-height:60px;font-size:22px;}
+
+  /* MY CHARACTER CARD */
+  .card-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;}
+  .card-trait{background:var(--bg3);border:1px solid var(--border);border-radius:5px;padding:10px;cursor:pointer;transition:border-color .15s,background .15s;position:relative;}
+  .card-trait:hover:not(.revealed){border-color:var(--accent);background:#1e1512;}
+  .card-trait.revealed{border-color:var(--gold);background:#1a1508;cursor:default;}
+  .card-trait.revealed::after{content:'✓';position:absolute;top:6px;right:8px;font-size:10px;color:var(--gold);}
+  .card-trait.is-super{border-color:#6a3aaa;}
+  .card-trait.is-super.revealed{border-color:var(--purple);background:#150d20;}
+  .card-trait.is-health{border-color:#5a2a2a;}
+  .card-trait.is-health.revealed{border-color:#e84040;background:#1a0808;}
+  .trait-label{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;color:var(--text2);margin-bottom:3px;}
+  .trait-value{font-size:12px;font-weight:500;color:var(--text);line-height:1.4;}
+  .trait-hint{font-size:10px;color:var(--text2);margin-top:3px;font-family:var(--mono);}
+
+  /* ─── SPECIAL CARDS PANEL ─── */
+  .special-cards-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+
+  .special-card{
+    flex:1; min-width:160px; max-width:260px;
+    border-radius:7px; padding:12px 14px;
+    cursor:pointer; position:relative;
+    transition:transform .15s, box-shadow .15s, opacity .2s;
+    border:1.5px solid var(--border2);
+    background:var(--bg3);
+    user-select:none;
+  }
+  .special-card:hover:not(.used):not(.disabled-card){ transform:translateY(-2px); box-shadow:0 4px 16px #0007; }
+  .special-card.action-card{ border-color:#c9a84c55; }
+  .special-card.action-card:hover:not(.used){ border-color:var(--gold); box-shadow:0 4px 20px #c9a84c33; }
+  .special-card.condition-card{ border-color:#4a90d955; }
+  .special-card.condition-card:hover:not(.used){ border-color:var(--blue); box-shadow:0 4px 20px #4a90d933; }
+  .special-card.used{ opacity:.35; cursor:default; filter:grayscale(.6); }
+
+  .sc-type{font-size:9px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px;}
+  .sc-type.action{color:var(--gold);}
+  .sc-type.condition{color:var(--blue);}
+  .sc-icon{font-size:24px;margin-bottom:5px;}
+  .sc-name{font-family:var(--head);font-size:15px;font-weight:700;margin-bottom:4px;}
+  .sc-timing{font-size:10px;font-family:var(--mono);padding:2px 6px;border-radius:2px;display:inline-block;margin-bottom:6px;}
+  .sc-timing.discussion{background:#2a2000;color:var(--gold);border:1px solid #5a4a00;}
+  .sc-timing.voting{background:#200808;color:var(--red);border:1px solid #5a1818;}
+  .sc-timing.anytime{background:#0a1a0a;color:var(--green);border:1px solid #1a4a1a;}
+  .sc-timing.auto{background:#0a1a1a;color:#40c9af;border:1px solid #1a4a4a;}
+  /* Condition card status badges */
+  .sc-status{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-family:var(--mono);padding:3px 8px;border-radius:3px;margin-bottom:6px;}
+  .sc-status.active{background:#0a1a0a;color:var(--green);border:1px solid #1a4a1a;}
+  .sc-status.triggered{background:#1a1000;color:var(--orange);border:1px solid #4a3000;}
+  .sc-status.used{background:#1a0a0a;color:var(--red);border:1px solid #4a1a1a;}
+  /* Condition card sections */
+  .sc-section{font-size:9px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;color:var(--text2);margin:5px 0 2px;}
+  .sc-condition-text{font-size:11px;color:var(--text2);line-height:1.5;margin-bottom:5px;font-style:italic;}
+  .sc-effect-text{font-size:11px;color:#40c9af;line-height:1.5;}
+  /* Condition trigger notification */
+  .condition-toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:600;
+    background:linear-gradient(135deg,#1a1000,#0d1a0d);border:1.5px solid var(--orange);
+    border-radius:8px;padding:14px 20px;max-width:360px;width:92%;
+    box-shadow:0 8px 32px #0009;opacity:0;transition:opacity .3s;pointer-events:none;}
+  .condition-toast.show{opacity:1;}
+  .condition-toast-icon{font-size:28px;margin-bottom:4px;}
+  .condition-toast-title{font-family:var(--head);font-size:14px;font-weight:700;color:var(--orange);}
+  .condition-toast-player{font-size:12px;color:var(--text2);margin:2px 0;}
+  .condition-toast-effect{font-size:12px;color:#40c9af;margin-top:6px;line-height:1.5;}
+  .sc-desc{font-size:11px;color:var(--text2);line-height:1.6;}
+  .sc-used-label{position:absolute;top:8px;right:10px;font-size:10px;font-family:var(--mono);color:var(--text2);background:var(--bg2);padding:2px 7px;border-radius:2px;border:1px solid var(--border);}
+  .sc-play-btn{
+    margin-top:8px; width:100%; padding:7px 0;
+    background:var(--gold); color:#000; border:none; border-radius:4px;
+    font-family:var(--body); font-size:12px; font-weight:700; cursor:pointer;
+    transition:opacity .15s;
+  }
+  .sc-play-btn:hover{opacity:.85;}
+  .condition-card .sc-play-btn{background:var(--blue); color:#fff;}
+
+  /* ─── MODAL ─── */
+  #modal-overlay{
+    display:none; position:fixed; inset:0; background:#0009; z-index:500;
+    align-items:center; justify-content:center;
+  }
+  #modal-overlay.open{display:flex;}
+  #modal-box{
+    background:var(--bg2); border:1px solid var(--border2); border-radius:8px;
+    padding:24px; max-width:480px; width:90%; max-height:80vh; overflow-y:auto;
+  }
+  #modal-title{font-family:var(--head);font-size:18px;font-weight:700;margin-bottom:6px;color:var(--gold);}
+  #modal-desc{font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:16px;}
+  #modal-targets{display:flex;flex-direction:column;gap:7px;margin-bottom:16px;}
+  .modal-target{
+    display:flex;align-items:center;gap:10px;
+    padding:10px 14px;background:var(--bg3);border:1px solid var(--border);
+    border-radius:5px;cursor:pointer;transition:border-color .15s,background .15s;
+  }
+  .modal-target:hover{border-color:var(--accent);background:#1e1210;}
+  .modal-target .mt-name{font-weight:600;flex:1;}
+  .modal-target .mt-sub{font-size:11px;color:var(--text2);font-family:var(--mono);}
+  #modal-noTarget{width:100%;padding:9px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;cursor:pointer;color:var(--text2);font-family:var(--body);font-size:13px;transition:border-color .15s;}
+  #modal-noTarget:hover{border-color:var(--accent);}
+  #modal-cancel{margin-top:8px;width:100%;padding:9px;background:transparent;border:1px solid var(--border2);border-radius:4px;cursor:pointer;color:var(--text2);font-family:var(--body);font-size:13px;}
+  #modal-cancel:hover{border-color:var(--text2);}
+  /* peek result */
+  #peek-result-box{display:none;background:linear-gradient(135deg,#150d20,#0d0d1a);border:1px solid var(--purple);border-radius:6px;padding:16px;margin-top:12px;}
+  #peek-result-box .peek-label{font-size:10px;font-family:var(--mono);color:var(--text2);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;}
+  #peek-result-box .peek-val{font-size:16px;font-weight:600;color:var(--purple);}
+  .key-chip{padding:7px 13px;background:var(--bg3);border:1px solid var(--border2);border-radius:4px;cursor:pointer;font-size:12px;font-family:var(--body);color:var(--text);transition:border-color .15s,background .15s;}
+  .key-chip:hover{border-color:var(--accent);background:#1e1210;}
+  .key-chip.selected{border-color:var(--gold);background:#1a1508;color:var(--gold);}
+  .key-chip.unknown{border-style:dashed;color:var(--text2);}
+  #modal-confirm{transition:opacity .15s;}#modal-confirm:hover{opacity:.85;}
+  #modal-noTarget{width:100%;padding:9px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;cursor:pointer;color:var(--text2);font-family:var(--body);font-size:13px;transition:border-color .15s;margin-bottom:6px;}
+  #modal-noTarget:hover{border-color:var(--accent);}
+  #modal-cancel{margin-top:2px;width:100%;padding:9px;background:transparent;border:1px solid var(--border2);border-radius:4px;cursor:pointer;color:var(--text2);font-family:var(--body);font-size:13px;}
+  #modal-cancel:hover{border-color:var(--text2);}
+
+  /* PLAYERS */
+  .players-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:9px;margin-bottom:12px;}
+  .player-card{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:12px;transition:border-color .15s;}
+  .player-card.is-me{border-color:var(--blue);}
+  .player-card.eliminated{opacity:.5;background:var(--bg);}
+  .player-card.voting-target{border-color:var(--red);background:#180808;cursor:pointer;}
+  .player-card.voting-target:hover{background:#220b0b;border-color:#ff5555;}
+  .player-card.voted-for{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)44;}
+  .player-card.tiebreak-only{border-color:var(--orange);background:#1a1200;}
+  .player-card.tiebreak-only:hover{background:#221600;}
+  .player-name{font-family:var(--head);font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .player-name-row{display:flex;align-items:baseline;gap:5px;margin-bottom:3px;min-width:0;}
+  .player-profession{font-size:10px;color:#4caf7d;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:1;opacity:.9;}
+  .bio-pill{display:flex;gap:7px;flex-wrap:wrap;background:linear-gradient(90deg,#0a1520,#0d1018);border:1px solid #1a3a5a;border-radius:4px;padding:4px 8px;margin-top:3px;}
+  .bio-pill span{font-size:10px;color:#40c9af;font-family:var(--mono);}
+  .bio-pill span b{color:var(--text);font-weight:500;}
+  .player-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px;}
+  .tag{font-size:10px;padding:2px 5px;border-radius:2px;font-family:var(--mono);border:1px solid var(--border);color:var(--text2);}
+  .tag.host{border-color:var(--gold);color:var(--gold);}
+  .tag.ready{border-color:var(--green);color:var(--green);}
+  .tag.elim-tag{border-color:var(--red);color:var(--red);}
+  .tag.me{border-color:var(--blue);color:var(--blue);}
+  .tag.voted-tag{border-color:var(--accent2);color:var(--accent2);}
+  .tag.protected{border-color:var(--green);color:var(--green);}
+  .tag.silenced{border-color:var(--red);color:var(--red);animation:pulse .8s infinite;}
+  .tag.burdened{border-color:var(--orange);color:var(--orange);}
+  .tag.conditioned{border-color:var(--blue);color:var(--blue);}
+  .vote-count{font-family:var(--mono);font-size:12px;color:var(--red);margin-top:3px;font-weight:700;}
+  .player-revealed{margin-top:7px;font-size:11px;color:var(--text2);line-height:1.8;}
+  .player-revealed strong{color:var(--text);font-weight:500;}
+  .player-revealed .sp-val{color:var(--purple);}
+
+  /* ROUND PROGRESS */
+  .round-progress{display:flex;gap:5px;align-items:center;margin-bottom:12px;}
+  .r-dot{width:24px;height:24px;border-radius:50%;border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:11px;font-family:var(--mono);color:var(--text2);flex-shrink:0;}
+  .r-dot.done{border-color:var(--green);color:var(--green);background:#0a1a10;}
+  .r-dot.current{border-color:var(--gold);color:var(--gold);background:#1a1508;}
+  .r-dot.has-vote{border-color:var(--red)!important;}
+  .r-label{font-size:12px;color:var(--text2);font-family:var(--mono);margin-left:4px;}
+
+  /* BUTTONS */
+  button{font-family:var(--body);font-size:13px;font-weight:600;padding:8px 16px;border-radius:4px;border:none;cursor:pointer;transition:opacity .15s,transform .1s;}
+  button:hover{opacity:.85;} button:active{transform:scale(.97);} button:disabled{opacity:.3;cursor:not-allowed;transform:none;}
+  .btn-primary{background:var(--accent);color:#fff;}
+  .btn-secondary{background:var(--bg3);color:var(--text);border:1px solid var(--border2);}
+  .btn-gold{background:var(--gold);color:#000;}
+  .btn-green{background:var(--green);color:#000;}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+
+  input[type=text]{background:var(--bg3);border:1px solid var(--border2);border-radius:4px;color:var(--text);font-size:14px;font-family:var(--body);padding:9px 13px;width:100%;outline:none;transition:border-color .15s;}
+  input[type=text]:focus{border-color:var(--accent);}
+  input[type=text]::placeholder{color:var(--text2);}
+
+  /* LOBBY */
+  .lobby-players{display:flex;flex-direction:column;gap:6px;}
+  .lobby-player{display:flex;align-items:center;gap:9px;padding:9px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;}
+  .lobby-player .dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0;}
+  .lobby-player-name{flex:1;font-weight:500;font-size:14px;}
+
+  /* VOTE BANNER */
+  .vote-banner{background:#1a0808;border:1px solid #5a2020;border-radius:5px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:var(--text2);line-height:1.7;}
+  .vote-banner strong{color:var(--accent2);}
+  .vote-banner.tiebreak{background:#1a1000;border-color:#5a4000;}
+  .vote-banner.tiebreak strong{color:var(--orange);}
+
+  /* ENDED */
+  .survivors-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px;margin-bottom:12px;}
+  .survivor-card{background:linear-gradient(135deg,#0d1a10,#0d150f);border:1px solid var(--green);border-radius:6px;padding:12px;text-align:center;}
+  .survivor-card .s-icon{font-size:26px;margin-bottom:5px;}
+  .survivor-card .s-name{font-family:var(--head);font-size:14px;font-weight:700;color:var(--green);}
+  .survivor-card .s-sp{font-size:11px;color:var(--purple);margin-top:2px;}
+  .elim-row{padding:9px 0;border-bottom:1px solid var(--border);}
+  .elim-row-name{font-weight:600;color:var(--text);font-size:13px;}
+  .elim-row-sub{font-size:11px;color:var(--red);font-family:var(--mono);}
+  .elim-row-cards{font-size:11px;color:var(--text2);line-height:1.9;margin-top:4px;}
+  .elim-row-cards strong{color:var(--text);font-weight:500;}
+
+  /* INSTR */
+  .instr{font-size:12px;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:11px 14px;margin-bottom:12px;line-height:1.8;}
+  .instr strong{color:var(--gold);}
+
+  /* SCREEN JOIN */
+  #screen-join{max-width:430px;margin:60px auto;}
+
+  /* SIDEBAR */
+  .sidebar-tabs{display:flex;border-bottom:1px solid var(--border);}
+  .tab{flex:1;padding:10px;font-size:11px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;background:transparent;border:none;border-radius:0;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:color .15s,border-color .15s;}
+  .tab.active{color:var(--text);border-color:var(--accent);}
+  .tab:hover{opacity:1;color:var(--text);}
+  .messages{flex:1;overflow-y:auto;padding:9px;display:flex;flex-direction:column;gap:4px;min-height:0;}
+  .msg{font-size:12px;line-height:1.5;padding:5px 8px;border-radius:3px;}
+  .msg.log{color:var(--text2);font-family:var(--mono);background:transparent;border-left:2px solid var(--border2);padding-left:7px;}
+  .msg.chat .author{font-weight:600;color:var(--accent2);}
+  .msg.chat.ghost{opacity:.45;}
+  .chat-input-row{padding:9px;border-top:1px solid var(--border);display:flex;gap:6px;}
+  .chat-input-row input{flex:1;font-size:12px;padding:7px 10px;}
+  .chat-input-row button{padding:7px 12px;font-size:12px;}
+
+  ::-webkit-scrollbar{width:4px;} ::-webkit-scrollbar-track{background:var(--bg2);} ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+  #notif{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--accent);color:var(--text);padding:10px 20px;border-radius:4px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;white-space:nowrap;}
+  #notif.show{opacity:1;}
+
+  /* ── DESKTOP ── */
+  @media(min-width:701px){
+    .main{padding-bottom:0;}
+  }
+
+  /* ── MOBILE: sidebar becomes bottom-sheet, content fills screen ── */
+  @media(max-width:700px){
+    /* Content fills full width */
+    .main{grid-template-columns:1fr;padding-bottom:72px;} /* space for FAB */
+    .center{max-height:none;padding:12px;}
+
+    /* Sidebar hidden by default — shown as bottom sheet */
+    .sidebar{
+      position:fixed;bottom:0;left:0;right:0;z-index:200;
+      max-height:70vh;height:70vh;
+      border-left:none;border-top:2px solid var(--border2);
+      background:var(--bg2);
+      border-radius:16px 16px 0 0;
+      transform:translateY(100%);
+      transition:transform .3s cubic-bezier(.4,0,.2,1);
+      box-shadow:0 -8px 32px #000a;
+    }
+    .sidebar.open{transform:translateY(0);}
+
+    /* FAB button — floating chat button */
+    #chat-fab{
+      display:flex;align-items:center;justify-content:center;gap:6px;
+      position:fixed;bottom:16px;right:16px;z-index:201;
+      background:var(--accent);color:#fff;border:none;border-radius:28px;
+      padding:12px 20px;font-size:14px;font-weight:700;font-family:var(--body);
+      box-shadow:0 4px 18px #e8513a55;cursor:pointer;
+      transition:transform .15s,box-shadow .15s;
+    }
+    #chat-fab:active{transform:scale(.94);}
+    #chat-fab .fab-badge{
+      background:#fff;color:var(--accent);border-radius:50%;
+      width:18px;height:18px;font-size:10px;font-weight:700;
+      display:none;align-items:center;justify-content:center;
+    }
+    #chat-fab .fab-badge.show{display:flex;}
+
+    /* Drag handle on top of sidebar */
+    .sidebar-handle{
+      display:flex;justify-content:center;padding:10px 0 6px;flex-shrink:0;cursor:pointer;
+    }
+    .sidebar-handle-bar{
+      width:36px;height:4px;background:var(--border2);border-radius:2px;
+    }
+
+    /* Content cards — 2 col grids */
+    .card-grid{grid-template-columns:1fr 1fr;}
+    .players-grid{grid-template-columns:1fr 1fr;}
+    .special-cards-row{flex-direction:column;}
+    .bunker-row{flex-wrap:wrap;}
+    .bunker-card{min-width:calc(50% - 4px);}
+    .vote-banner{font-size:12px;}
+    #notif{left:10px;right:10px;transform:none;bottom:80px;}
+  }
+
+  @media(max-width:420px){
+    .center{padding:10px;}
+    .card-grid{grid-template-columns:1fr 1fr;}
+    .players-grid{grid-template-columns:1fr;}
+    header{padding:8px 14px;}
+    .logo{font-size:17px;}
+    .phase-badge{font-size:10px;padding:3px 8px;}
+    .cat-title{font-size:17px;}
+    .panel{padding:13px;}
+    .cat-box{padding:12px 14px;}
+  }
+
+  /* ── ФИНАЛЬНЫЙ ЭКРАН — анимированное открытие карт ── */
+  .reveal-stage{margin-bottom:14px;}
+  .reveal-stage-title{font-family:var(--head);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text2);margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+  .reveal-player-block{background:var(--bg2);border:1px solid var(--border);border-radius:6px;margin-bottom:10px;overflow:hidden;}
+  .reveal-player-header{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;user-select:none;transition:background .15s;}
+  .reveal-player-header:hover{background:var(--bg3);}
+  .reveal-player-header .rph-name{font-family:var(--head);font-size:15px;font-weight:700;flex:1;}
+  .reveal-player-header .rph-role{font-size:10px;color:var(--text2);font-family:var(--mono);}
+  .reveal-player-header .rph-arrow{font-size:12px;color:var(--text2);transition:transform .2s;}
+  .reveal-player-header.open .rph-arrow{transform:rotate(90deg);}
+  .reveal-cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:7px;padding:0 14px 14px;}
+  .reveal-card{border-radius:5px;padding:10px 12px;opacity:0;transform:translateY(8px);transition:opacity .35s ease,transform .35s ease;}
+  .reveal-card.shown{opacity:1;transform:none;}
+  .reveal-card-label{font-size:9px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;color:var(--text2);margin-bottom:3px;}
+  .reveal-card-value{font-size:12px;font-weight:500;line-height:1.4;}
+  .reveal-card.rc-profession{border:1px solid #2a5a3a;background:#0a150a;} .reveal-card.rc-profession .reveal-card-value{color:#4caf7d;}
+  .reveal-card.rc-superpower{border:1px solid #5a3aaa;background:#120a20;} .reveal-card.rc-superpower .reveal-card-value{color:var(--purple);}
+  .reveal-card.rc-health{border:1px solid #5a2a2a;background:#1a0808;} .reveal-card.rc-health .reveal-card-value{color:#e88080;}
+  .reveal-card.rc-bio{border:1px solid #1a4a6a;background:#0a1520;} .reveal-card.rc-bio .reveal-card-value{color:#40c9af;}
+  .reveal-card.rc-default{border:1px solid var(--border2);background:var(--bg3);} .reveal-card.rc-default .reveal-card-value{color:var(--text);}
+  .reveal-card.rc-action{border:1px solid #5a4a00;background:#1a1400;} .reveal-card.rc-action .reveal-card-value{color:var(--gold);}
+  .reveal-card.rc-condition{border:1px solid #003a5a;background:#001420;} .reveal-card.rc-condition .reveal-card-value{color:var(--blue);}
+  .reveal-player-block.reveal-survivor-highlight{border-color:var(--green);box-shadow:0 0 0 2px var(--green)44,0 4px 20px var(--green)22;animation:survivorPulse 1.4s ease-out;}
+  @keyframes survivorPulse{0%{box-shadow:0 0 0 0 var(--green)88;}100%{box-shadow:0 0 0 8px transparent;}}
+
+  /* ── КТО ЕЩЁ НЕ ПРОГОЛОСОВАЛ ── */
+  .waiting-voters{background:#1a0d0a;border:1px solid #4a2020;border-radius:5px;padding:8px 12px;margin-bottom:10px;font-size:12px;}
+  .waiting-voters-label{color:var(--text2);margin-bottom:4px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;}
+  .waiting-voters-names{display:flex;flex-wrap:wrap;gap:5px;}
+  .waiting-voter-chip{background:var(--bg3);border:1px solid var(--border2);border-radius:3px;padding:3px 8px;font-size:11px;font-family:var(--mono);color:var(--text2);}
+  .waiting-voter-chip.is-me-chip{border-color:var(--accent);color:var(--accent);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🏚️ БУНКЕР <span id="header-sub">Ожидание...</span></div>
+  <div id="header-timer">30</div>
+  <div id="phase-badge" class="phase-badge lobby">ЛОББИ</div>
+</header>
+
+<!-- MODAL -->
+<div id="modal-overlay">
+  <div id="modal-box">
+    <div id="modal-title"></div>
+    <div id="modal-desc"></div>
+
+    <!-- Step 1: choose target player -->
+    <div id="modal-step-target">
+      <div id="modal-step-label" style="font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;color:var(--text2);margin-bottom:9px;"></div>
+      <div id="modal-targets"></div>
+    </div>
+
+    <!-- Step 2: choose which card key (for peek/expose/steal) -->
+    <div id="modal-step-key" style="display:none">
+      <div style="font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:1px;color:var(--text2);margin-bottom:9px;" id="modal-key-label">Выбери характеристику:</div>
+      <div id="modal-keys" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px;"></div>
+      <button id="modal-key-back" class="btn-secondary" onclick="modalGoBack()" style="width:100%;margin-bottom:6px;">← Назад</button>
+    </div>
+
+    <!-- Peek result box -->
+    <div id="peek-result-box">
+      <div class="peek-label">Тайная карта игрока:</div>
+      <div id="peek-key" class="peek-label" style="margin-top:6px;"></div>
+      <div id="peek-val" class="peek-val"></div>
+    </div>
+
+    <!-- Confirm / no-target -->
+    <button id="modal-confirm" style="display:none;width:100%;padding:9px;background:var(--gold);color:#000;border:none;border-radius:4px;cursor:pointer;font-family:var(--body);font-size:13px;font-weight:700;margin-bottom:6px;" onclick="confirmPlay()">▶ Подтвердить</button>
+    <button id="modal-noTarget" style="display:none" onclick="confirmPlay()">▶ Сыграть карту</button>
+    <button id="modal-cancel" onclick="closeModal()">Отмена</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="center" id="center-pane">
+
+    <!-- JOIN -->
+    <div id="screen-join">
+      <div class="panel">
+        <div class="panel-title">Добро пожаловать</div>
+        <p style="color:var(--text2);font-size:13px;line-height:1.8;margin-bottom:14px;">
+          Апокалипсис неизбежен. Мест в бункере на всех не хватит.<br>Докажи, что ты нужен человечеству.
+        </p>
+        <input type="text" id="name-input" placeholder="Твоё имя..." maxlength="24"/>
+        <div style="margin-top:10px;"><button class="btn-primary" onclick="joinGame()" style="width:100%">Войти в игру</button></div>
+      </div>
+    </div>
+
+    <!-- GAME -->
+    <div id="screen-game" style="display:none">
+
+      <!-- LOBBY -->
+      <div id="phase-lobby">
+        <div class="panel">
+          <div class="panel-title">Лобби — ожидание игроков</div>
+          <div class="instr">
+            <strong>Правила (оригинал):</strong><br>
+            • <strong>5 раундов</strong>. В 1-м все раскрывают Суперсилу.<br>
+            • Голосования — по таблице (зависит от числа игроков).<br>
+            • Изгнанные выбывают из голосования, но видят игру и пишут в чат<br>
+            • У каждого: <strong style="color:var(--gold)">карта действия</strong> (разовый эффект) и <strong style="color:var(--blue)">карта условий</strong> (правило/роль).
+          </div>
+          <div id="lobby-player-list" class="lobby-players"></div>
+          <div class="actions" style="margin-top:12px;margin-bottom:0">
+            <button id="btn-start" class="btn-primary" onclick="startGame()" style="display:none">🚀 Начать игру</button>
+            <button class="btn-secondary" onclick="copyLink()">📋 Скопировать ссылку</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DISCUSSION -->
+      <div id="phase-discussion" style="display:none">
+        <div class="cat-box">
+          <div id="cat-title" class="cat-title"></div>
+          <div id="cat-desc" class="cat-desc"></div>
+          <div class="cat-stats">
+            <div class="cat-stat"><span id="cat-bunker-size" class="val">?</span>мест в бункере</div>
+            <div class="cat-stat"><span id="cat-alive" class="val">?</span>в игре</div>
+            <div class="cat-stat"><span id="cat-round" class="val">?</span>раунд из 5</div>
+            <div class="cat-stat" id="cat-v-stat" style="display:none"><span id="cat-votings" class="val" style="color:var(--red)">?</span>голосований</div>
+          </div>
+        </div>
+
+        <div id="round-progress" class="round-progress"></div>
+
+        <div style="margin-bottom:12px;">
+          <div class="panel-title" style="margin-bottom:9px;">БУНКЕР И УГРОЗЫ</div>
+          <div id="bunker-row" class="bunker-row"></div>
+        </div>
+
+        <!-- SPECIAL CARDS -->
+        <div id="special-cards-section" style="margin-bottom:12px;">
+          <div class="panel-title" style="margin-bottom:9px;">МОИ АКТИВНЫЕ КАРТЫ</div>
+          <div id="special-cards-row" class="special-cards-row"></div>
+        </div>
+
+        <div class="panel">
+          <div id="card-panel-title" class="panel-title">Моя карточка персонажа</div>
+          <div id="card-grid" class="card-grid"></div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <div class="panel-title" style="margin-bottom:9px;">ИГРОКИ</div>
+          <div id="players-discussion" class="players-grid"></div>
+        </div>
+
+        <div class="actions" id="disc-actions">
+          <button id="btn-ready" class="btn-gold" onclick="setReady()">✅ Готов к голосованию</button>
+          <button class="btn-secondary" onclick="startTimer(30,'Речь')">⏱ Таймер 30с</button>
+        </div>
+      </div>
+
+      <!-- VOTING -->
+      <div id="phase-voting" style="display:none">
+        <div class="cat-box" style="margin-bottom:10px;">
+          <div id="vote-cat-title" class="cat-title" style="font-size:18px;"></div>
+          <div id="vote-round-info" style="color:var(--text2);font-size:12px;font-family:var(--mono);margin-top:3px;"></div>
+        </div>
+
+        <!-- Special cards also visible in voting phase -->
+        <div id="special-cards-voting" style="margin-bottom:10px;">
+          <div class="panel-title" style="margin-bottom:8px;">МОИ АКТИВНЫЕ КАРТЫ</div>
+          <div id="special-cards-row-v" class="special-cards-row"></div>
+        </div>
+
+        <div id="vote-banner" class="vote-banner"></div>
+        <div id="players-voting" class="players-grid"></div>
+        <div class="actions">
+          <button class="btn-secondary" onclick="startTimer(60,'Обсуждение')">⏱ Таймер 1 мин</button>
+        </div>
+      </div>
+
+      <!-- ENDED -->
+      <div id="phase-ended" style="display:none">
+        <div class="cat-box" style="border-color:#2d5a3a;background:linear-gradient(135deg,#0d1a10,#0d150f);margin-bottom:12px;">
+          <div class="cat-title" style="color:var(--green);">🏆 Игра завершена!</div>
+          <div class="cat-desc" id="ended-cat-desc">Бункер укомплектован. Человечество продолжит существование.</div>
+        </div>
+
+        <!-- Выжившие -->
+        <div class="panel">
+          <div class="panel-title">В бункере 🏅</div>
+          <div id="survivors-grid" class="survivors-grid"></div>
+        </div>
+
+        <!-- Анимированное открытие карт всех игроков -->
+        <div class="panel">
+          <div class="panel-title">Все карты раскрыты — финальное знакомство</div>
+          <div id="reveal-all-cards"></div>
+        </div>
+
+        <div class="actions">
+          <button id="btn-restart" class="btn-secondary" onclick="restartGame()" style="display:none">🔄 Новая игра</button>
+        </div>
+      </div>
+
+    </div><!-- /screen-game -->
+  </div><!-- /center -->
+
+  <!-- SIDEBAR (bottom-sheet on mobile) -->
+  <div class="sidebar" id="sidebar">
+    <!-- Mobile drag handle -->
+    <div class="sidebar-handle" onclick="closeSidebar()" id="sidebar-handle">
+      <div class="sidebar-handle-bar"></div>
+    </div>
+    <div class="sidebar-tabs">
+      <button class="tab active" id="tab-log" onclick="switchTab('log')">📋 Лог</button>
+      <button class="tab" id="tab-chat" onclick="switchTab('chat')">💬 Чат</button>
+      <!-- Close button visible on mobile -->
+      <button id="sidebar-close-btn" onclick="closeSidebar()" style="display:none;padding:9px 14px;font-size:11px;font-family:var(--mono);background:transparent;border:none;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;">✕</button>
+    </div>
+    <div id="messages-log" class="messages"></div>
+    <div id="messages-chat" class="messages" style="display:none"></div>
+    <div class="sidebar-actions" style="padding:8px 10px 4px;">
+      <button id="btn-restart-sidebar" class="btn-secondary" onclick="restartGame()" style="display:none;width:100%">🔄 Перезапустить сессию</button>
+    </div>
+    <div class="chat-input-row">
+      <input type="text" id="chat-input" placeholder="Сообщение..." maxlength="300" onkeydown="if(event.key==='Enter')sendChat()"/>
+      <button class="btn-secondary" onclick="sendChat()">→</button>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile FAB (floating action button) -->
+<button id="chat-fab" onclick="openSidebar()">
+  💬 Чат / Лог
+  <span class="fab-badge" id="fab-badge">0</span>
+</button>
+
+<!-- Backdrop for mobile sidebar -->
+<div id="sidebar-backdrop" onclick="closeSidebar()" style="display:none;position:fixed;inset:0;background:#0007;z-index:199;"></div>
+
+<div id="notif"></div>
+
+<script>
+// ── STATE ─────────────────────────────────────────────────────────────────────
+const ws = new WebSocket(`ws://${location.host}`);
+let myId = null, myName = null, gameState = null, myCard = null;
+let activeTab = 'log', timerInterval = null;
+
+// Modal state
+let pendingCardType = null;
+let pendingTargetId  = null;
+let pendingChosenKey = null;
+// Cards that need key selection (shown AFTER target chosen)
+const ACTION_NEEDS_KEY = ['peek','expose','steal'];
+
+ws.onopen = () => {
+  const storedName = localStorage.getItem('bunkerName');
+  const storedPlayerId = localStorage.getItem('bunkerPlayerId');
+  if (storedName) {
+    myName = storedName;
+    document.getElementById('name-input').value = storedName;
+    send({ action: 'join', name: storedName, playerId: storedPlayerId });
+    document.getElementById('screen-join').style.display = 'none';
+    document.getElementById('screen-game').style.display = 'block';
+  }
+};
+
+const CARD_LABELS = {
+  profession:'Профессия', bio:'Биохарактеристики', health:'Здоровье',
+  superpower:'Суперсила', character:'Характер',
+  phobia:'Фобия', hobby:'Хобби', baggage:'Багаж', fact:'Факт'
+};
+const CARD_ORDER = ['profession','bio','health','superpower','character','phobia','hobby','baggage','fact'];
+
+// Cards that need a target (player picker)
+const ACTION_NEEDS_TARGET  = ['peek','expose','swap','silence','steal','redirect','amnesty','alliance'];
+const ACTION_AMNESTY_ELIM  = ['amnesty']; // only picks eliminated
+const CONDITION_NEEDS_TARGET = []; // больше нет ручных карт условий с целью
+
+ws.onmessage = e => {
+  const msg = JSON.parse(e.data);
+  if (msg.type==='state')       handleState(msg);
+  else if (msg.type==='card')   { myCard=msg.card; renderCard(); renderSpecialCards(); }
+  else if (msg.type==='joined') {
+    myId = msg.playerId;
+    if (myName) localStorage.setItem('bunkerName', myName);
+    localStorage.setItem('bunkerPlayerId', msg.playerId);
+    document.getElementById('screen-join').style.display = 'none';
+    document.getElementById('screen-game').style.display = 'block';
+  }
+  else if (msg.type==='log')    addLog(msg.msg);
+  else if (msg.type==='chat')   addChat(msg);
+  else if (msg.type==='peek_result') showPeekResult(msg);
+  else if (msg.type==='condition_triggered') showConditionTriggered(msg);
+  else if (msg.type==='final_reveal') playFinalRevealSequence(msg.survivorIds);
+  else if (msg.type==='error')  {
+    notify(msg.msg);
+    if (!myId) {
+      document.getElementById('screen-join').style.display = 'block';
+      document.getElementById('screen-game').style.display = 'none';
+    }
+  }
+};
+ws.onclose = () => addLog('🔌 Соединение разорвано. Перезагрузи страницу.');
+function send(d){ ws.send(JSON.stringify(d)); }
+
+// ── JOIN ──────────────────────────────────────────────────────────────────────
+function joinGame(){
+  const name=document.getElementById('name-input').value.trim();
+  if(!name){notify('Введи своё имя');return;}
+  myName=name;
+  localStorage.setItem('bunkerName', name);
+  send({action:'join',name, playerId: localStorage.getItem('bunkerPlayerId')});
+  document.getElementById('screen-join').style.display='none';
+  document.getElementById('screen-game').style.display='block';
+}
+document.getElementById('name-input').addEventListener('keydown',e=>{if(e.key==='Enter')joinGame();});
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+function handleState(state){
+  prevPhase = gameState && gameState.phase;
+  gameState = state;
+  myId = findMyId();
+
+  const labels={lobby:'ЛОББИ',discussion:'ОБСУЖДЕНИЕ',voting:'ГОЛОСОВАНИЕ',tiebreak:'НИЧЬЯ!',ended:'ФИНАЛ'};
+  const badge=document.getElementById('phase-badge');
+  badge.textContent=labels[state.phase]||state.phase.toUpperCase();
+  badge.className='phase-badge '+state.phase;
+
+  const alive=Object.values(state.players).filter(p=>!p.eliminated).length;
+  const total=Object.values(state.players).length;
+  document.getElementById('header-sub').textContent=`${alive}/${total} игроков`;
+
+  document.getElementById('phase-lobby').style.display      =state.phase==='lobby'?'':'none';
+  document.getElementById('phase-discussion').style.display =state.phase==='discussion'?'':'none';
+  document.getElementById('phase-voting').style.display     =(state.phase==='voting'||state.phase==='tiebreak')?'':'none';
+  document.getElementById('phase-ended').style.display      =state.phase==='ended'?'':'none';
+
+  if(state.phase==='lobby')      renderLobby();
+  if(state.phase==='discussion') renderDiscussion();
+  if(state.phase==='voting'||state.phase==='tiebreak') renderVoting();
+  if(state.phase==='ended')      renderEnded();
+
+  const restartSidebarBtn = document.getElementById('btn-restart-sidebar');
+  if(restartSidebarBtn) restartSidebarBtn.style.display = (state.phase==='ended' && myId===state.hostId) ? 'block' : 'none';
+}
+function findMyId(){
+  if(!gameState||!myName) return myId;
+  for(const [id,p] of Object.entries(gameState.players)) if(p.name===myName) return id;
+  return myId;
+}
+
+// ── LOBBY ─────────────────────────────────────────────────────────────────────
+function renderLobby(){
+  const players=Object.values(gameState.players);
+  document.getElementById('lobby-player-list').innerHTML=players.map(p=>`
+    <div class="lobby-player">
+      <div class="dot"></div>
+      <div class="lobby-player-name">${esc(p.name)}</div>
+      ${p.id===gameState.hostId?'<span class="tag host">хост</span>':''}
+      ${p.id===myId?'<span class="tag me">ты</span>':''}
+    </div>`).join('');
+  const btn=document.getElementById('btn-start');
+  btn.style.display=myId===gameState.hostId?'':'none';
+  btn.disabled=players.length<2;
+}
+function startGame(){ send({action:'start'}); }
+function copyLink(){ navigator.clipboard.writeText(location.href).then(()=>notify('Ссылка скопирована!')).catch(()=>notify(location.href)); }
+
+// ── DISCUSSION ────────────────────────────────────────────────────────────────
+function renderDiscussion(){
+  const gs=gameState;
+  if(!gs.catastrophe) return;
+  document.getElementById('cat-title').textContent=gs.catastrophe.title;
+  document.getElementById('cat-desc').textContent=gs.catastrophe.desc;
+  document.getElementById('cat-bunker-size').textContent=gs.bunkerSize;
+  document.getElementById('cat-alive').textContent=Object.values(gs.players).filter(p=>!p.eliminated).length;
+  document.getElementById('cat-round').textContent=gs.round+1;
+  const vt=(gs.votesSchedule&&gs.votesSchedule[gs.round])||0;
+  document.getElementById('cat-v-stat').style.display=vt>0?'':'none';
+  if(vt>0) document.getElementById('cat-votings').textContent=vt;
+
+  renderRoundProgress();
+  renderBunkerRow();
+  renderSpecialCards();
+  renderCard();
+  renderPlayersDiscussion();
+
+  const me=gs.players[myId];
+  const discA=document.getElementById('disc-actions');
+  const btnR=document.getElementById('btn-ready');
+  if(me&&me.eliminated){ discA.style.display='none'; }
+  else {
+    discA.style.display='flex';
+    if(me&&me.ready){ btnR.disabled=true; btnR.textContent='⏳ Ожидаем остальных...'; }
+    else { btnR.disabled=false; btnR.textContent='✅ Готов к голосованию'; }
+  }
+  const ct=document.getElementById('card-panel-title');
+  if(gs.round===0){ ct.textContent='⚡ Раунд 1 — сначала раскрой СУПЕРСИЛУ!'; ct.style.color='var(--purple)'; }
+  else { ct.textContent='Моя карточка — нажми чтобы раскрыть для всех'; ct.style.color=''; }
+}
+
+function renderRoundProgress(){
+  const gs=gameState;
+  const sch=gs.votesSchedule||[0,0,0,0,0];
+  document.getElementById('round-progress').innerHTML=
+    [1,2,3,4,5].map(i=>{
+      const idx=i-1;
+      let cls='r-dot';
+      if(idx<gs.round) cls+=' done';
+      else if(idx===gs.round) cls+=' current';
+      if(sch[idx]>0) cls+=' has-vote';
+      return `<div class="${cls}" title="Раунд ${i}${sch[idx]>0?' — '+sch[idx]+' гол.':''}">${idx<gs.round?'✓':i}</div>`;
+    }).join('')+
+    `<span class="r-label">— голосований сегодня: <strong style="color:${(sch[gameState.round]||0)>0?'var(--red)':'var(--green)'}">${sch[gameState.round]||0}</strong></span>`;
+}
+
+function renderBunkerRow(){
+  const gs=gameState;
+  document.getElementById('bunker-row').innerHTML=(gs.bunkerCards||[]).map((bc,i)=>{
+    if(!bc.revealed) return `<div class="bunker-card hidden-bc">🔒</div>`;
+    return `<div class="bunker-card eq"><div class="bunker-card-label">🏚️ Бункер · р${i+1}</div><div class="bunker-card-title">${esc(bc.bunker)}</div></div>
+            <div class="bunker-card threat"><div class="bunker-card-label">⚠️ Угроза · р${i+1}</div><div class="bunker-card-title">${esc(bc.threat.icon)} ${esc(bc.threat.name)}</div><div class="bunker-card-desc">${esc(bc.threat.desc)}</div></div>`;
+  }).join('');
+}
+
+// ── SPECIAL CARDS ─────────────────────────────────────────────────────────────
+function renderSpecialCards(){
+  if(!myCard) return;
+  const me=gameState&&gameState.players[myId];
+  const actionUsed=me&&me.actionUsed;
+  const condUsed=me&&me.conditionUsed;
+  const condTriggered=me&&me.conditionTriggered;
+
+  const ac=myCard.actionCard;
+  const cc=myCard.conditionCard;
+
+  const timingLabel={
+    discussion:'Обсуждение', voting:'Голосование',
+    anytime:'Любой момент',
+    round_start:'Авто · начало раунда', round_end:'Авто · конец раунда',
+    player_eliminated:'Авто · при исключении', vote_end:'Авто · после голосования',
+    votes_against:'Авто · при голосах против', card_revealed:'Авто · при раскрытии',
+    survived_to_round:'Авто · выживание', manual:'Ручная активация',
+  };
+
+  // ── Action card ──
+  function buildActionCard(card, used){
+    const timing=card.timing||'anytime';
+    const tlabel=timingLabel[timing]||timing;
+    const tcls=timing==='voting'?'voting':timing==='discussion'?'discussion':'anytime';
+    return `<div class="special-card action-card ${used?'used':''}">
+      ${used?'<div class="sc-used-label">Сыграна</div>':''}
+      <div class="sc-type action">🃏 Карта действия</div>
+      <div class="sc-icon">${esc(card.icon)}</div>
+      <div class="sc-name">${esc(card.name)}</div>
+      <div class="sc-timing ${tcls}">${esc(tlabel)}</div>
+      <div class="sc-desc">${esc(card.desc)}</div>
+      ${!used?`<button class="sc-play-btn" onclick="openPlayModal('action')">▶ Применить</button>`:''}
+    </div>`;
+  }
+
+  // ── Condition card — all cards are now AUTO-TRIGGERED only ──
+  function buildConditionCard(card, used, triggered){
+    const timing = card.trigger || 'round_start';
+    const tlabel = timingLabel[timing] || timing;
+    // Status
+    let statusHtml;
+    if (triggered) {
+      statusHtml = `<div class="sc-status triggered">✓ Сработала</div>`;
+    } else {
+      statusHtml = `<div class="sc-status active">● Активна — ждёт условия</div>`;
+    }
+    return `<div class="special-card condition-card ${triggered?'used':''}">
+      <div class="sc-type condition">⚙️ Авто-условие</div>
+      <div class="sc-icon">${esc(card.icon)}</div>
+      <div class="sc-name">${esc(card.name)}</div>
+      <div class="sc-timing auto">${esc(tlabel)}</div>
+      ${statusHtml}
+      <div class="sc-section">Условие срабатывания:</div>
+      <div class="sc-condition-text">${esc(card.conditionDesc||card.desc||'')}</div>
+      <div class="sc-section">Эффект:</div>
+      <div class="sc-effect-text">${esc(card.effectDesc||'')}</div>
+      ${!triggered?`<div style="font-size:9px;color:#40c9af;margin-top:6px;font-family:var(--mono);">⚙ Сервер автоматически следит за условием — карта раскроется сама, когда оно выполнится</div>`:''}
+    </div>`;
+  }
+
+  const html=(ac?buildActionCard(ac,actionUsed):'')+(cc?buildConditionCard(cc,condUsed,condTriggered):'');
+  const row1=document.getElementById('special-cards-row');
+  const row2=document.getElementById('special-cards-row-v');
+  if(row1) row1.innerHTML=html;
+  if(row2) row2.innerHTML=html;
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+// ── MODAL 3-step: target → key → confirm ──────────────────────────────────
+function openPlayModal(cardType){
+  if(!myCard) return;
+  const me=gameState&&gameState.players[myId];
+  const card=cardType==='action'?myCard.actionCard:myCard.conditionCard;
+  if(!card) return;
+  if(cardType==='action'&&me&&me.actionUsed){ notify('Карта уже сыграна'); return; }
+  if(cardType==='condition'&&me&&me.conditionUsed){ notify('Карта уже сыграна'); return; }
+
+  pendingCardType=cardType; pendingTargetId=null; pendingChosenKey=null;
+
+  document.getElementById('modal-title').innerHTML=`${card.icon} ${esc(card.name)}`;
+  document.getElementById('modal-desc').textContent=card.desc;
+  document.getElementById('peek-result-box').style.display='none';
+  document.getElementById('modal-confirm').style.display='none';
+  document.getElementById('modal-cancel').textContent='Отмена';
+
+  const needsTarget=cardType==='action'
+    ? ACTION_NEEDS_TARGET.includes(card.id)
+    : CONDITION_NEEDS_TARGET.includes(card.id);
+  const onlyElim=ACTION_AMNESTY_ELIM.includes(card.id);
+
+  showStepTarget(needsTarget, onlyElim);
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function showStepTarget(needsTarget, onlyElim){
+  document.getElementById('modal-step-target').style.display='';
+  document.getElementById('modal-step-key').style.display='none';
+  document.getElementById('modal-noTarget').style.display='none';
+  document.getElementById('modal-confirm').style.display='none';
+
+  const targetsDiv=document.getElementById('modal-targets');
+  const card=pendingCardType==='action'?myCard.actionCard:myCard.conditionCard;
+
+  if(needsTarget){
+    document.getElementById('modal-step-label').textContent='Шаг 1 — выбери игрока:';
+    const candidates=Object.values(gameState.players).filter(p=>{
+      if(p.id===myId) return false;
+      if(onlyElim) return p.eliminated;
+      return !p.eliminated;
+    });
+    targetsDiv.innerHTML=candidates.length
+      ? candidates.map(p=>{
+          const prof=getPlayerProfession(p);
+          return `<div class="modal-target" onclick="modalSelectTarget('${p.id}')">
+            <span style="font-size:16px;">${p.eliminated?'👻':'👤'}</span>
+            <div style="flex:1;min-width:0;">
+              <div class="mt-name">${esc(p.name)}</div>
+              ${prof?`<div style="font-size:10px;color:#4caf7d;font-family:var(--mono);">⚕ ${esc(prof)}</div>`:''}
+            </div>
+            <span class="mt-sub">${p.eliminated?'изгнан':''}</span>
+          </div>`;
+        }).join('')
+      : '<div style="color:var(--text2);font-size:12px;">Нет подходящих целей</div>';
+  } else {
+    document.getElementById('modal-step-label').textContent='';
+    targetsDiv.innerHTML='';
+    document.getElementById('modal-noTarget').style.display='block';
+    document.getElementById('modal-noTarget').textContent=`▶ Сыграть «${card.name}»`;
+  }
+}
+
+function modalSelectTarget(targetId){
+  pendingTargetId=targetId;
+  const card=pendingCardType==='action'?myCard.actionCard:myCard.conditionCard;
+  const needsKey=pendingCardType==='action'&&ACTION_NEEDS_KEY.includes(card.id);
+
+  // Highlight selected target
+  document.querySelectorAll('.modal-target').forEach(el=>{
+    el.style.borderColor=el.getAttribute('onclick')===`modalSelectTarget('${targetId}')`?'var(--gold)':'';
+  });
+
+  if(needsKey){
+    showStepKey(targetId, card);
+  } else {
+    // No key needed — show confirm button
+    document.getElementById('modal-confirm').style.display='block';
+    document.getElementById('modal-confirm').textContent=`▶ Применить к ${gameState.players[targetId]?.name}`;
+  }
+}
+
+function showStepKey(targetId, card){
+  const target=gameState.players[targetId];
+  if(!target) return;
+
+  document.getElementById('modal-step-target').style.display='none';
+  document.getElementById('modal-step-key').style.display='';
+  document.getElementById('modal-confirm').style.display='none';
+  pendingChosenKey=null;
+
+  // Key label depends on card
+  const keyLabels={
+    peek:'Шаг 2 — какую характеристику подсмотреть?',
+    expose:'Шаг 2 — какую характеристику раскрыть публично?',
+    steal:'Шаг 2 — какую характеристику украсть?',
+  };
+  document.getElementById('modal-key-label').textContent=keyLabels[card.id]||'Выбери характеристику:';
+
+  const ALL_KEYS=['profession','bio','health','superpower','character','phobia','hobby','baggage','fact'];
+  const hiddenKeys=ALL_KEYS.filter(k=>!(target.revealed&&target.revealed.includes(k)));
+  // steal excludes bio
+  const eligible=card.id==='steal'?hiddenKeys.filter(k=>k!=='bio'):hiddenKeys;
+
+  if(!eligible.length){
+    document.getElementById('modal-keys').innerHTML='<div style="color:var(--text2);font-size:12px;">Нет закрытых карт</div>';
+    return;
+  }
+
+  document.getElementById('modal-keys').innerHTML=eligible.map(k=>`
+    <div class="key-chip" onclick="modalSelectKey('${k}')">
+      ${k==='bio'?'🧬':k==='profession'?'⚕':k==='health'?'🩺':k==='superpower'?'⚡':k==='character'?'🎭':k==='phobia'?'😱':k==='hobby'?'🎯':k==='baggage'?'🎒':'📌'}
+      ${CARD_LABELS[k]||k}
+    </div>`).join('');
+}
+
+function modalSelectKey(key){
+  pendingChosenKey=key;
+  document.querySelectorAll('.key-chip').forEach(el=>{
+    el.classList.toggle('selected', el.getAttribute('onclick')===`modalSelectKey('${key}')`);
+  });
+  const card=pendingCardType==='action'?myCard.actionCard:myCard.conditionCard;
+  const target=gameState.players[pendingTargetId];
+  document.getElementById('modal-confirm').style.display='block';
+  document.getElementById('modal-confirm').textContent=
+    `▶ ${card.id==='peek'?'Подсмотреть':card.id==='expose'?'Раскрыть':card.id==='steal'?'Украсть':'Применить'} «${CARD_LABELS[key]||key}» у ${target?.name||'?'}`;
+}
+
+function modalGoBack(){
+  // Back from key step to target step
+  const card=pendingCardType==='action'?myCard.actionCard:myCard.conditionCard;
+  const onlyElim=ACTION_AMNESTY_ELIM.includes(card?.id||'');
+  const needsTarget=pendingCardType==='action'
+    ? ACTION_NEEDS_TARGET.includes(card?.id||'')
+    : CONDITION_NEEDS_TARGET.includes(card?.id||'');
+  pendingTargetId=null; pendingChosenKey=null;
+  showStepTarget(needsTarget, onlyElim);
+}
+
+function confirmPlay(){
+  if(!pendingCardType) return;
+  const card=pendingCardType==='action'?myCard.actionCard:myCard.conditionCard;
+  const needsKey=pendingCardType==='action'&&ACTION_NEEDS_KEY.includes(card?.id||'');
+
+  // For key-requiring cards, key must be chosen
+  if(needsKey&&!pendingChosenKey){ notify('Выбери характеристику'); return; }
+
+  send({action:'play_card', cardType:pendingCardType, targetId:pendingTargetId, chosenKey:pendingChosenKey});
+
+  const me=gameState&&gameState.players[myId];
+  if(me){
+    if(pendingCardType==='action') me.actionUsed=true;
+    else me.conditionUsed=true;
+  }
+  renderSpecialCards();
+
+  if(card&&card.id==='peek'){
+    // Stay open — wait for peek_result
+    document.getElementById('modal-step-key').style.display='none';
+    document.getElementById('modal-step-target').style.display='none';
+    document.getElementById('modal-confirm').style.display='none';
+    document.getElementById('modal-noTarget').style.display='none';
+  } else {
+    closeModal();
+  }
+  pendingCardType=null;
+}
+
+function showPeekResult(msg){
+  const box=document.getElementById('peek-result-box');
+  box.style.display='block';
+  const label=CARD_LABELS[msg.cardKey]||msg.cardKey;
+  const val=msg.cardKey==='bio'&&typeof msg.value==='object'
+    ? `${msg.value.gender}, ${msg.value.age} лет, ${msg.value.orientation}`
+    : String(msg.value||'?');
+  document.getElementById('peek-key').textContent=label;
+  document.getElementById('peek-val').textContent=val;
+  document.getElementById('modal-cancel').textContent='Закрыть';
+  addLog(`🔍 Ты подсмотрел у ${msg.targetName}: ${label} = ${val}`);
+}
+
+// Notification when a condition card auto-triggers
+let condToastTimer = null;
+function showConditionTriggered(msg){
+  // Add to log
+  addLog(`⚡ УСЛОВИЕ СРАБОТАЛО: ${msg.conditionIcon} «${msg.conditionName}» (${msg.playerName})`);
+  addLog(`   Эффект: ${msg.effectDesc}`);
+  // Show toast
+  let toast = document.getElementById('condition-toast');
+  if(!toast){
+    toast = document.createElement('div');
+    toast.id = 'condition-toast';
+    toast.className = 'condition-toast';
+    toast.innerHTML = `<div class="condition-toast-icon" id="ct-icon"></div>
+      <div class="condition-toast-title" id="ct-title"></div>
+      <div class="condition-toast-player" id="ct-player"></div>
+      <div class="condition-toast-effect" id="ct-effect"></div>`;
+    document.body.appendChild(toast);
+  }
+  document.getElementById('ct-icon').textContent = msg.conditionIcon || '⚡';
+  document.getElementById('ct-title').textContent = `«${msg.conditionName}» — сработало!`;
+  document.getElementById('ct-player').textContent = `Игрок: ${msg.playerName}`;
+  document.getElementById('ct-effect').textContent = msg.effectDesc || '';
+  toast.classList.add('show');
+  clearTimeout(condToastTimer);
+  condToastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+  // Re-render cards if it's my card
+  if(myCard) renderSpecialCards();
+}
+
+function closeModal(){
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.getElementById('peek-result-box').style.display='none';
+  document.getElementById('modal-step-target').style.display='';
+  document.getElementById('modal-step-key').style.display='none';
+  document.getElementById('modal-confirm').style.display='none';
+  document.getElementById('modal-noTarget').style.display='none';
+  document.getElementById('modal-cancel').textContent='Отмена';
+  pendingCardType=null; pendingTargetId=null; pendingChosenKey=null;
+}
+document.getElementById('modal-overlay').addEventListener('click',e=>{
+  if(e.target===document.getElementById('modal-overlay')) closeModal();
+});
+
+// ── CARD ──────────────────────────────────────────────────────────────────────
+function renderCard(){
+  const grid=document.getElementById('card-grid');
+  if(!myCard) return;
+  const me=gameState&&gameState.players[myId];
+  const revealed=me?me.revealed:[];
+  grid.innerHTML=CARD_ORDER.map(key=>{
+    const isRev=revealed.includes(key);
+    let cls='card-trait';
+    if(key==='superpower') cls+=' is-super';
+    if(key==='profession') cls+=' is-prof';
+    if(key==='bio') cls+=' is-bio';
+    if(key==='health') cls+=' is-health';
+    if(isRev) cls+=' revealed';
+
+    // Display value
+    let displayVal;
+    if(key==='bio' && myCard.bio){
+      displayVal=`${myCard.bio.gender} · ${myCard.bio.age} лет · ${myCard.bio.orientation}`;
+    } else {
+      displayVal=myCard[key]||'?';
+    }
+
+    return `<div class="${cls}" onclick="revealTrait('${key}')">
+      <div class="trait-label">${CARD_LABELS[key]}</div>
+      <div class="trait-value">${esc(displayVal)}</div>
+      ${isRev?`<div class="trait-hint" style="color:var(--gold)">✓ Раскрыто всем</div>`:`<div class="trait-hint">👆 Показать всем</div>`}
+    </div>`;
+  }).join('');
+}
+
+function revealTrait(key){
+  const me=gameState&&gameState.players[myId];
+  if(!me||me.eliminated) return;
+  if(me.revealed.includes(key)){notify('Уже раскрыто');return;}
+  if(gameState.round===0&&!me.revealed.includes('superpower')&&key!=='superpower'){
+    notify('В 1-м раунде сначала раскрой Суперсилу!');return;
+  }
+  send({action:'reveal',cardKey:key});
+}
+
+// ── PLAYERS (discussion) ──────────────────────────────────────────────────────
+function renderPlayersDiscussion(){
+  document.getElementById('players-discussion').innerHTML=Object.values(gameState.players).map(p=>{
+    let cls='player-card';
+    if(p.id===myId) cls+=' is-me';
+    if(p.eliminated) cls+=' eliminated';
+    const revHtml=buildRevealedHtml(p);
+    const prof=getPlayerProfession(p);
+    return `<div class="${cls}">
+      <div class="player-name-row">
+        <div class="player-name">${esc(p.name)}</div>
+        ${prof?`<div class="player-profession">· ${esc(prof)}</div>`:''}
+      </div>
+      ${buildStatusTags(p)}
+      ${revHtml}
+    </div>`;
+  }).join('');
+}
+
+function getPlayerProfession(p){
+  if(p.revealedValues&&p.revealedValues.profession) return p.revealedValues.profession;
+  if(p.id===myId&&myCard) return myCard.profession||null;
+  return null;
+}
+
+function formatBio(bio){
+  if(!bio) return null;
+  if(typeof bio==='string') return bio;
+  return `<div class="bio-pill"><span>👤 <b>${esc(bio.gender)}</b></span><span>🎂 <b>${esc(String(bio.age))} лет</b></span><span>❤️ <b>${esc(bio.orientation)}</b></span></div>`;
+}
+
+function buildRevealedHtml(p){
+  if(!p.revealed||!p.revealed.length)
+    return '<div style="color:var(--border2);font-size:11px;margin-top:6px;">Ничего не раскрыто</div>';
+  return '<div class="player-revealed">'+p.revealed.map(k=>{
+    const rawVal=(p.id===myId&&myCard)?myCard[k]:((p.revealedValues&&p.revealedValues[k])||'?');
+    if(k==='bio'){
+      const bioPill=formatBio(rawVal);
+      return `<strong>${CARD_LABELS[k]||k}:</strong><br>${bioPill||esc(rawVal)}`;
+    }
+    if(k==='health') return `<strong>${CARD_LABELS[k]||k}:</strong> <span style="color:#e88080">${esc(rawVal)}</span>`;
+    return `<strong>${CARD_LABELS[k]||k}:</strong> <span${k==='superpower'?' class="sp-val"':''}>${esc(rawVal)}</span>`;
+  }).join('<br>')+'</div>';
+}
+
+function buildStatusTags(p){
+  const tags=[];
+  if(p.id===myId) tags.push('<span class="tag me">ты</span>');
+  if(p.id===gameState.hostId) tags.push('<span class="tag host">хост</span>');
+  if(p.eliminated) tags.push('<span class="tag elim-tag">изгнан</span>');
+  if(p.ready&&!p.eliminated) tags.push('<span class="tag ready">готов</span>');
+  if(p.isProtected) tags.push('<span class="tag protected">🛡 защита</span>');
+  if(p.isSilenced) tags.push('<span class="tag silenced">🔇 молчит</span>');
+  if(p.burdenVotes>0) tags.push(`<span class="tag burdened">⚓ +${p.burdenVotes} голос</span>`);
+  if(p.conditionActive) tags.push(`<span class="tag conditioned">${p.conditionActive.icon} ${esc(p.conditionActive.name)}</span>`);
+  if(p.actionUsed) tags.push('<span class="tag" style="opacity:.5">🃏 действие сыграно</span>');
+  return tags.length?'<div class="player-tags">'+tags.join('')+'</div>':'';
+}
+
+function setReady(){ send({action:'ready'}); }
+
+// ── VOTING ────────────────────────────────────────────────────────────────────
+function renderVoting(){
+  const gs=gameState;
+  const isTie=gs.phase==='tiebreak';
+  document.getElementById('vote-cat-title').textContent=gs.catastrophe?gs.catastrophe.title:'';
+  document.getElementById('vote-round-info').textContent=
+    `Раунд ${gs.round+1} · голосование ${(gs.votingIndex||0)+1}`;
+
+  const me=gs.players[myId];
+  const alreadyVoted=me&&gs.votes&&gs.votes[myId];
+  const banner=document.getElementById('vote-banner');
+  const activePlayers=Object.values(gs.players).filter(p=>!p.eliminated);
+  if(isTie){
+    banner.className='vote-banner tiebreak';
+    banner.innerHTML=`⚖️ <strong>НИЧЬЯ!</strong> Голосуйте только за выделенных кандидатов.`;
+  } else if(me&&me.eliminated){
+    banner.className='vote-banner';
+    banner.innerHTML=`👻 Ты изгнан и не участвуешь в голосовании. Можешь наблюдать за исходом.`;
+  } else if(alreadyVoted){
+    const waiting = activePlayers.filter(p=>!(gs.votes&&gs.votes[p.id]));
+    const waitingHtml = waiting.map(p=>`<span class="waiting-voter-chip${p.id===myId?' is-me-chip':''}">${esc(p.name)}</span>`).join('');
+    banner.className='vote-banner';
+    banner.innerHTML=`✅ Ты проголосовал. Ждём — ${Object.keys(gs.votes||{}).length}/${activePlayers.length}.`;
+    if(waiting.length){
+      banner.innerHTML+=`<div class="waiting-voters" style="margin-top:8px;">
+        <div class="waiting-voters-label">Ещё не проголосовали:</div>
+        <div class="waiting-voters-names">${waitingHtml}</div>
+      </div>`;
+    }
+  } else {
+    const waiting2 = activePlayers.filter(p=>!(gs.votes&&gs.votes[p.id]));
+    const waitingHtml2 = waiting2.map(p=>`<span class="waiting-voter-chip${p.id===myId?' is-me-chip':''}">${esc(p.name)}</span>`).join('');
+    banner.className='vote-banner';
+    banner.innerHTML=`🗳️ <strong>Голосование!</strong> Нажми на игрока которого хочешь изгнать.<br>
+      <div class="waiting-voters" style="margin-top:7px;">
+        <div class="waiting-voters-label">Ещё не проголосовали (${waiting2.length}):</div>
+        <div class="waiting-voters-names">${waitingHtml2}</div>
+      </div>`;
+  }
+
+  renderSpecialCards();
+
+  const active=Object.values(gs.players).filter(p=>!p.eliminated);
+  const eliminated=Object.values(gs.players).filter(p=>p.eliminated);
+
+  document.getElementById('players-voting').innerHTML=
+    active.map(p=>{
+      const isMe=p.id===myId;
+      const isCand=isTie&&gs.tieIds&&gs.tieIds.includes(p.id);
+      const canVote=!isMe&&(!isTie||isCand);
+      const voted=gs.votes&&gs.votes[myId]===p.id;
+      const myVoted=gs.votes&&gs.votes[myId];
+      const vc=Object.values(gs.votes||{}).filter(v=>v===p.id).length;
+      let cls='player-card';
+      if(isMe) cls+=' is-me';
+      if(canVote&&!myVoted) cls+=' voting-target';
+      if(voted) cls+=' voted-for';
+      if(isTie&&isCand) cls+=' tiebreak-only';
+      return `<div class="${cls}" onclick="${canVote&&!myVoted?`castVote('${p.id}')`:''}" style="${canVote&&!myVoted?'':p.isProtected?'cursor:not-allowed':''}">
+        <div class="player-name-row">
+          <div class="player-name">${esc(p.name)}</div>
+          ${(()=>{const pr=getPlayerProfession(p);return pr?`<div class="player-profession">· ${esc(pr)}</div>`:''})()}
+        </div>
+        ${vc>0?`<div class="vote-count">🗳️ ${vc}</div>`:''}
+        ${buildStatusTags(p)}
+        ${buildRevealedHtml(p)}
+        ${isTie&&isCand?'<div style="color:var(--orange);font-size:10px;margin-top:4px;font-family:var(--mono);">⚖️ кандидат</div>':''}
+        ${isMe?'<div style="color:var(--text2);font-size:10px;margin-top:4px;font-family:var(--mono);">нельзя за себя</div>':''}
+      </div>`;
+    }).join('')+
+    (eliminated.length
+      ? `<div style="grid-column:1/-1;padding:7px 0 3px;font-size:10px;color:var(--text2);font-family:var(--mono);letter-spacing:1px;text-transform:uppercase;">Изгнанные — наблюдают со стороны:</div>`+
+        eliminated.map(p=>{
+          const isMe=p.id===myId;
+          let cls2='player-card eliminated';
+          if(isMe) cls2+=' is-me';
+          return `<div class="${cls2}">
+            <div class="player-name-row">
+              <div class="player-name">${esc(p.name)}</div>
+              ${(()=>{const pr=getPlayerProfession(p);return pr?`<div class="player-profession">· ${esc(pr)}</div>`:''})()}
+            </div>
+            <div class="player-tags">
+              <span class="tag elim-tag">изгнан</span>
+              ${isMe?'<span class="tag me">ты</span>':''}
+            </div>
+            ${isMe?'<div style="color:var(--text2);font-size:10px;margin-top:4px;">👻 ты выбыл из игры и не участвуешь в голосовании</div>':''}
+          </div>`;
+        }).join('')
+      : '');
+}
+
+function castVote(targetId){
+  const me=gameState&&gameState.players[myId];
+  if(gameState.votes&&gameState.votes[myId]){notify('Ты уже проголосовал');return;}
+  send({action:'vote',targetId});
+  notify(`Голос за ${gameState.players[targetId]?.name}`);
+}
+
+// ── ENDED ─────────────────────────────────────────────────────────────────────
+function renderEnded(){
+  const gs=gameState;
+  const survivors=Object.values(gs.players).filter(p=>!p.eliminated);
+  const eliminated=gs.eliminatedHistory||[];
+
+  // Выжившие
+  document.getElementById('survivors-grid').innerHTML=survivors.map(p=>{
+    const sp=p.revealedValues&&p.revealedValues.superpower||(myCard&&p.id===myId?myCard.superpower:'');
+    const prof2=getPlayerProfession(p);
+    return `<div class="survivor-card">
+      <div class="s-icon">🏅</div>
+      <div class="s-name">${esc(p.name)}</div>
+      ${prof2?`<div style="font-size:10px;color:#4caf7d;margin-top:2px;font-family:var(--mono);">⚕ ${esc(prof2)}</div>`:''}
+      ${sp?`<div class="s-sp">⚡ ${esc(sp)}</div>`:''}
+    </div>`;
+  }).join('')||'<div style="color:var(--text2)">Никто не попал в бункер</div>';
+
+  // Анимированное открытие всех карт всех игроков
+  const allPlayers = [...survivors, ...eliminated.map(e=>{
+    const live = gs.players[e.id];
+    return live || {id:e.id, name:e.name, eliminated:true, revealed:Object.keys(CARD_LABELS), revealedValues:e.card||{}, card:e.card};
+  })];
+  const container = document.getElementById('reveal-all-cards');
+  container.innerHTML = allPlayers.map((p,pi)=>{
+    const card = p.id===myId ? myCard : (p.card || null);
+    const rv = p.revealedValues || {};
+    const isElim = p.eliminated;
+    const elimInfo = eliminated.find(e=>e.id===p.id);
+    const role = isElim ? `изгнан в раунде ${elimInfo?.round||'?'}` : 'в бункере 🏅';
+
+    function getVal(k){
+      if(p.id===myId && myCard && myCard[k] !== undefined) return myCard[k];
+      if(rv[k] !== undefined) return rv[k];
+      if(card && card[k] !== undefined) return card[k];
+      return null;
+    }
+
+    const cardKeys = [
+      {k:'profession', l:'Профессия', cls:'rc-profession'},
+      {k:'superpower', l:'Суперсила', cls:'rc-superpower'},
+      {k:'health',     l:'Здоровье',  cls:'rc-health'},
+      {k:'bio',        l:'Биохарактеристики', cls:'rc-bio'},
+      {k:'character',  l:'Характер',  cls:'rc-default'},
+      {k:'phobia',     l:'Фобия',     cls:'rc-default'},
+      {k:'hobby',      l:'Хобби',     cls:'rc-default'},
+      {k:'baggage',    l:'Багаж',     cls:'rc-default'},
+      {k:'fact',       l:'Факт',      cls:'rc-default'},
+    ];
+
+    const cardsHtml = cardKeys.map(({k,l,cls})=>{
+      const raw = getVal(k);
+      if(!raw) return '';
+      let display;
+      if(k==='bio' && typeof raw==='object'){
+        display = `${esc(raw.gender)}, ${raw.age} лет, ${esc(raw.orientation)}`;
+      } else {
+        display = esc(String(raw));
+      }
+      return `<div class="reveal-card ${cls}" data-delay="${pi*120}">
+        <div class="reveal-card-label">${l}</div>
+        <div class="reveal-card-value">${display}</div>
+      </div>`;
+    }).filter(Boolean).join('');
+
+    const hasActionCard = getVal('actionCard');
+    const hasCondCard = getVal('conditionCard');
+    const ac = hasActionCard || (card&&card.actionCard);
+    const cc = hasCondCard  || (card&&card.conditionCard);
+    const specialCards = [
+      ac ? `<div class="reveal-card rc-action" data-delay="${pi*120+50}">
+        <div class="reveal-card-label">🃏 Карта действия</div>
+        <div class="reveal-card-value">${esc(ac.icon||'')} ${esc(ac.name||'')}</div>
+      </div>` : '',
+      cc ? `<div class="reveal-card rc-condition" data-delay="${pi*120+100}">
+        <div class="reveal-card-label">📋 Карта условий</div>
+        <div class="reveal-card-value">${esc(cc.icon||'')} ${esc(cc.name||'')}</div>
+      </div>` : '',
+    ].join('');
+
+    return `<div class="reveal-player-block" id="rpb-${p.id}">
+      <div class="reveal-player-header" onclick="toggleRevealBlock('${p.id}')">
+        <div class="rph-name">${esc(p.name)}</div>
+        <div class="rph-role">${role}</div>
+        <div class="rph-arrow">▶</div>
+      </div>
+      <div class="reveal-cards-grid" id="rcg-${p.id}" style="display:none">
+        ${cardsHtml}${specialCards}
+      </div>
+    </div>`;
+  }).join('');
+
+  // Если церемония ещё не запускалась в этой партии — она начнётся
+  // когда придёт событие final_reveal от сервера (см. playFinalRevealSequence).
+  // Если игрок зашёл на уже завершённый экран (например, после переподключения)
+  // и церемония уже была проиграна — просто открываем первый блок статично.
+  if (finalRevealPlayed && allPlayers[0]) {
+    const header = document.querySelector(`#rpb-${allPlayers[0].id} .reveal-player-header`);
+    const grid = document.getElementById(`rcg-${allPlayers[0].id}`);
+    if (header && grid) {
+      header.classList.add('open');
+      grid.style.display = '';
+      animateRevealBlock(allPlayers[0].id);
+    }
+  }
+
+  document.getElementById('btn-restart').style.display=myId===gs.hostId?'':'none';
+}
+
+function toggleRevealBlock(pid){
+  const header = document.querySelector(`#rpb-${pid} .reveal-player-header`);
+  const grid   = document.getElementById(`rcg-${pid}`);
+  if(!header||!grid) return;
+  const isOpen = header.classList.contains('open');
+  if(isOpen){
+    header.classList.remove('open');
+    grid.style.display='none';
+  } else {
+    header.classList.add('open');
+    grid.style.display='';
+    animateRevealBlock(pid);
+  }
+}
+
+function animateRevealBlock(pid){
+  const grid = document.getElementById(`rcg-${pid}`);
+  if(!grid) return;
+  const cards = grid.querySelectorAll('.reveal-card');
+  cards.forEach((c,i)=>{
+    setTimeout(()=>{ c.classList.add('shown'); }, i*80);
+  });
+}
+
+// Драматичная церемония финального раскрытия: блоки игроков открываются
+// один за другим (сперва выжившие — герои дня, затем изгнанные), а не
+// все сразу. Запускается один раз, когда сервер шлёт final_reveal.
+let finalRevealPlayed = false;
+function playFinalRevealSequence(survivorIds){
+  if (finalRevealPlayed) return; // не повторять, если state пришёл повторно
+  finalRevealPlayed = true;
+
+  const survivorSet = new Set(survivorIds || []);
+  const blocks = Array.from(document.querySelectorAll('.reveal-player-block'));
+  if (!blocks.length) return;
+
+  // Порядок церемонии: сначала изгнанные (саспенс), затем выжившие
+  // (финальный твист — кто прошёл отбор)
+  const order = [...blocks].sort((a, b) => {
+    const aId = a.id.replace('rpb-', '');
+    const bId = b.id.replace('rpb-', '');
+    const aSurv = survivorSet.has(aId) ? 1 : 0;
+    const bSurv = survivorSet.has(bId) ? 1 : 0;
+    return aSurv - bSurv; // изгнанные (0) раньше выживших (1)
+  });
+
+  // Сначала закрыть все блоки кроме первого — чтобы создать ощущение
+  // последовательной церемонии, а не свалки информации
+  order.forEach((block, i) => {
+    if (i === 0) return;
+    const pid = block.id.replace('rpb-', '');
+    const header = block.querySelector('.reveal-player-header');
+    const grid = document.getElementById(`rcg-${pid}`);
+    if (header) header.classList.remove('open');
+    if (grid) grid.style.display = 'none';
+  });
+
+  const STEP_DELAY = 1400; // время на чтение одного блока перед переходом к следующему
+  order.forEach((block, i) => {
+    const pid = block.id.replace('rpb-', '');
+    const isSurvivor = survivorSet.has(pid);
+    setTimeout(() => {
+      block.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const header = document.querySelector(`#rpb-${pid} .reveal-player-header`);
+      const grid = document.getElementById(`rcg-${pid}`);
+      if (header && grid) {
+        header.classList.add('open');
+        grid.style.display = '';
+        animateRevealBlock(pid);
+      }
+      if (isSurvivor) {
+        block.classList.add('reveal-survivor-highlight');
+        notify(`🏅 ${block.querySelector('.rph-name')?.textContent || ''} — в бункере!`);
+      }
+    }, i * STEP_DELAY);
+  });
+}
+
+function restartGame(){ send({action:'restart'}); myCard=null; closeModal(); finalRevealPlayed=false; }
+
+// ── TIMER ─────────────────────────────────────────────────────────────────────
+function startTimer(seconds, label){
+  clearInterval(timerInterval);
+  const el=document.getElementById('header-timer');
+  el.style.display='block'; let left=seconds; el.textContent=left; el.className='';
+  timerInterval=setInterval(()=>{
+    left--; el.textContent=left;
+    if(left<=5) el.className='urgent';
+    if(left<=0){
+      clearInterval(timerInterval); el.textContent='⏰';
+      notify(label+' — время вышло!');
+      setTimeout(()=>{el.style.display='none';el.textContent='30';el.className='';},3000);
+    }
+  },1000);
+}
+
+// ── CHAT / LOG ────────────────────────────────────────────────────────────────
+function addLog(text){
+  const el=document.createElement('div');
+  el.className='msg log'; el.textContent=text;
+  document.getElementById('messages-log').appendChild(el);
+  if(!isMobile()||sidebarOpen) document.getElementById('messages-log').scrollTop=99999;
+  if(activeTab!=='log') flashTab('log');
+}
+function addChat(msg){
+  const el=document.createElement('div');
+  el.className='msg chat'+(msg.eliminated?' ghost':'');
+  el.innerHTML=`<span class="author">${esc(msg.name)}:</span> ${esc(msg.text)}`;
+  document.getElementById('messages-chat').appendChild(el);
+  if(!isMobile()||sidebarOpen) document.getElementById('messages-chat').scrollTop=99999;
+  if(activeTab!=='chat') flashTab('chat');
+}
+function sendChat(){
+  const inp=document.getElementById('chat-input');
+  const text=inp.value.trim(); if(!text) return;
+  send({action:'chat',text}); inp.value='';
+}
+// ── MOBILE SIDEBAR ────────────────────────────────────────────────────────────
+let sidebarOpen = false;
+let unreadCount = 0;
+
+function isMobile(){ return window.innerWidth <= 700; }
+
+function openSidebar(tab){
+  if(tab) switchTab(tab);
+  sidebarOpen = true;
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('sidebar-backdrop').style.display = 'block';
+  document.getElementById('sidebar-close-btn').style.display = 'block';
+  document.getElementById('sidebar-handle').style.cursor = 'pointer';
+  // Reset unread
+  unreadCount = 0;
+  const badge = document.getElementById('fab-badge');
+  badge.textContent = '0';
+  badge.classList.remove('show');
+  // Focus chat input if on chat tab
+  if(activeTab==='chat') setTimeout(()=>document.getElementById('chat-input').focus(), 100);
+  // Scroll messages to bottom
+  setTimeout(()=>{
+    document.getElementById('messages-log').scrollTop = 99999;
+    document.getElementById('messages-chat').scrollTop = 99999;
+  }, 50);
+}
+
+function closeSidebar(){
+  sidebarOpen = false;
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-backdrop').style.display = 'none';
+}
+
+// Touch swipe-down to close
+(function(){
+  let startY = 0;
+  const el = document.getElementById('sidebar');
+  el.addEventListener('touchstart', e => { startY = e.touches[0].clientY; }, {passive:true});
+  el.addEventListener('touchmove', e => {
+    const dy = e.touches[0].clientY - startY;
+    if(dy > 60) closeSidebar();
+  }, {passive:true});
+})();
+
+function switchTab(tab){
+  activeTab=tab;
+  document.getElementById('messages-log').style.display=tab==='log'?'flex':'none';
+  document.getElementById('messages-chat').style.display=tab==='chat'?'flex':'none';
+  document.getElementById('tab-log').className='tab'+(tab==='log'?' active':'');
+  document.getElementById('tab-chat').className='tab'+(tab==='chat'?' active':'');
+  // Reset unread on open
+  if(sidebarOpen){ unreadCount=0; const b=document.getElementById('fab-badge'); b.textContent='0'; b.classList.remove('show'); }
+  // Scroll to bottom
+  setTimeout(()=>{ document.getElementById('messages-'+tab).scrollTop=99999; }, 30);
+}
+
+function flashTab(tab){
+  // On mobile: increment unread badge if sidebar closed
+  if(isMobile() && !sidebarOpen){
+    unreadCount++;
+    const badge = document.getElementById('fab-badge');
+    badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+    badge.classList.add('show');
+    // Pulse FAB
+    const fab = document.getElementById('chat-fab');
+    fab.style.transform = 'scale(1.1)';
+    setTimeout(() => fab.style.transform = '', 200);
+    return;
+  }
+  const el=document.getElementById('tab-'+tab);
+  el.style.color='var(--accent)';
+  setTimeout(()=>el.style.color='',2000);
+}
+
+// Show/hide close button and handle based on viewport
+function updateSidebarControls(){
+  const mob = isMobile();
+  document.getElementById('sidebar-close-btn').style.display = mob ? 'block' : 'none';
+  document.getElementById('sidebar-handle').style.display = mob ? 'flex' : 'none';
+  if(!mob && sidebarOpen) closeSidebar(); // reset state on resize to desktop
+}
+window.addEventListener('resize', updateSidebarControls);
+updateSidebarControls();
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+let notifT;
+function notify(msg){
+  const el=document.getElementById('notif');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(notifT); notifT=setTimeout(()=>el.classList.remove('show'),2800);
+}
+</script>
+</body>
+</html>
